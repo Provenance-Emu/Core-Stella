@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Link and run the smoke consumer with SwiftPM's XCFramework integration."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def main():
+    repository = Path(sys.argv[1]).resolve()
+    artifact = Path(sys.argv[2]).resolve()
+    config = json.loads((repository / "engine.json").read_text())
+    module = config["module"]
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        (root / "Sources/Smoke").mkdir(parents=True)
+        shutil.copyfile(repository / "smoke/main.m", root / "Sources/Smoke/main.m")
+        shutil.copyfile(artifact, root / artifact.name)
+        (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
+import PackageDescription
+let package = Package(
+    name: "Consumer",
+    platforms: [.macOS(.v14)],
+    targets: [
+        .binaryTarget(name: "{module}", path: "{artifact.name}"),
+        .executableTarget(name: "Smoke", dependencies: ["{module}"])
+    ]
+)
+""")
+        subprocess.run(["swift", "run", "Smoke"], cwd=root, check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -36,6 +36,7 @@ jobs:
           mkdir "$RUNNER_TEMP/unpacked"
           ditto -x -k "$output/$module.xcframework.zip" "$RUNNER_TEMP/unpacked"
           python3 "$tooling/test-binary.py" "$PWD" "$RUNNER_TEMP/unpacked/$module.xcframework"
+          python3 "$tooling/test-swiftpm.py" "$PWD" "$output/$module.xcframework.zip"
       - uses: actions/upload-artifact@v6
         with:
           name: xcframework
