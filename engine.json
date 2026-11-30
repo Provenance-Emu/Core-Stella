@@ -164,9 +164,7 @@
     "-fvisibility-inlines-hidden",
     "-D__LIB_RETRO__",
     "-DSOUND_SUPPORT",
-    "-DHAVE_STDINT_H",
-    "-fmodules",
-    "-fcxx-modules"
+    "-DHAVE_STDINT_H"
   ],
   "includes": [
     "stella/src",
@@ -187,5 +185,6 @@
   },
   "link": [
     "c++"
-  ]
+  ],
+  "prefix_header": "stella/src/common/bspf.hxx"
 }
