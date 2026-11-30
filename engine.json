@@ -186,5 +186,11 @@
   "link": [
     "c++"
   ],
-  "prefix_header": "stella/src/common/bspf.hxx"
+  "prefix_header": "stella/src/common/bspf.hxx",
+  "platform_prefix_headers": {
+    "xros": "include/LegacyAppleFloatingPoint.hxx",
+    "xrsimulator": "include/LegacyAppleFloatingPoint.hxx",
+    "watchos": "include/LegacyAppleFloatingPoint.hxx",
+    "watchsimulator": "include/LegacyAppleFloatingPoint.hxx"
+  }
 }

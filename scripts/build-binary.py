@@ -70,7 +70,8 @@ def main():
                     "-O2", "-DNDEBUG", "-I", str(root / "include"), *config["flags"],
                     *(f"-I{root / path}" for path in config["includes"]),
                 ]
-                if prefix := config.get("prefix_header"):
+                prefix = config.get("platform_prefix_headers", {}).get(sdk, config.get("prefix_header"))
+                if prefix:
                     precompiled = objects / "prefix.pch"
                     run(compiler, *flags, "-x", "c++-header", root / prefix, "-o", precompiled)
                     flags.extend(["-include-pch", precompiled])
