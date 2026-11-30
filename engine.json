@@ -164,7 +164,9 @@
     "-fvisibility-inlines-hidden",
     "-D__LIB_RETRO__",
     "-DSOUND_SUPPORT",
-    "-DHAVE_STDINT_H"
+    "-DHAVE_STDINT_H",
+    "-fmodules",
+    "-fcxx-modules"
   ],
   "includes": [
     "stella/src",

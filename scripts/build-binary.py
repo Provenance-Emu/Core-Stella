@@ -54,6 +54,9 @@ def main():
     (headers / "module.modulemap").write_text("\n".join(modulemap) + "\n")
 
     libraries = []
+    module_flags = []
+    if "-fmodules" in config["flags"]:
+        module_flags = [f"-fmodules-cache-path={destination / 'clang-modules'}"]
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as executor:
         for sdk, platform, variant, architectures in MATRIX:
             sysroot = output("xcrun", "--sdk", sdk, "--show-sdk-path")
@@ -64,9 +67,10 @@ def main():
             for arch in architectures:
                 objects = slice_dir / arch
                 objects.mkdir()
+                print(f"Building {arch}-apple-{platform}{variant}", flush=True)
                 flags = [
                     "-target", f"{arch}-apple-{platform}{variant}", "-isysroot", sysroot,
-                    "-O2", "-DNDEBUG", "-I", str(root / "include"), *config["flags"],
+                    "-O2", "-DNDEBUG", "-I", str(root / "include"), *config["flags"], *module_flags,
                     *(f"-I{root / path}" for path in config["includes"]),
                 ]
                 paths = [objects / f"{index}.o" for index in range(len(config["sources"]))]
@@ -74,8 +78,13 @@ def main():
                     executor.submit(run, compiler, *flags, "-c", root / source, "-o", obj)
                     for source, obj in zip(config["sources"], paths, strict=True)
                 ]
-                for job in jobs:
-                    job.result()
+                try:
+                    for job in concurrent.futures.as_completed(jobs):
+                        job.result()
+                except BaseException:
+                    for job in jobs:
+                        job.cancel()
+                    raise
                 archive = objects / f"{name}.a"
                 run("xcrun", "libtool", "-static", "-o", archive, *paths)
                 archives.append(archive)
