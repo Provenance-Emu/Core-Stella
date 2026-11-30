@@ -192,5 +192,9 @@
     "xrsimulator": "include/LegacyAppleFloatingPoint.hxx",
     "watchos": "include/LegacyAppleFloatingPoint.hxx",
     "watchsimulator": "include/LegacyAppleFloatingPoint.hxx"
+  },
+  "target_versions": {
+    "watchos": "watchos9.3",
+    "watchsimulator": "watchos9.3"
   }
 }

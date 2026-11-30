@@ -25,9 +25,10 @@ def main():
         "xrsimulator": ("xros", "simulator"), "watchos": ("watchos", None),
         "watchsimulator": ("watchos", "simulator"),
     }
+    matrix = builder.target_matrix(config)
     tested = set()
     with tempfile.TemporaryDirectory() as scratch:
-        for sdk, platform, variant, architectures in builder.MATRIX:
+        for sdk, platform, variant, architectures in matrix:
             key = ("ios", "maccatalyst") if variant == "-macabi" else platforms[sdk]
             entry, = [item for item in slices if
                       (item["SupportedPlatform"], item.get("SupportedPlatformVariant")) == key]
@@ -49,7 +50,7 @@ def main():
                     subprocess.run([binary], check=True)
                 tested.add(target)
                 print(f"Verified {target}", flush=True)
-    assert len(tested) == sum(len(archs) for _, _, _, archs in builder.MATRIX)
+    assert len(tested) == sum(len(archs) for _, _, _, archs in matrix)
 
 
 if __name__ == "__main__":

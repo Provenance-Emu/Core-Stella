@@ -23,6 +23,12 @@ MATRIX = [
 ]
 
 
+def target_matrix(config):
+    versions = config.get("target_versions", {})
+    return [(sdk, versions.get(sdk, platform), variant, archs)
+            for sdk, platform, variant, archs in MATRIX]
+
+
 def run(*command):
     subprocess.run(command, check=True)
 
@@ -55,7 +61,7 @@ def main():
 
     libraries = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as executor:
-        for sdk, platform, variant, architectures in MATRIX:
+        for sdk, platform, variant, architectures in target_matrix(config):
             sysroot = output("xcrun", "--sdk", sdk, "--show-sdk-path")
             compiler = output("xcrun", "--sdk", sdk, "--find", config["compiler"])
             slice_dir = destination / (sdk + variant)
