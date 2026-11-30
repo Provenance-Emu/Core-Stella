@@ -1,0 +1,15 @@
+name: Package XCFramework
+on:
+  push:
+    branches: [master, "codex/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: ./.github/workflows/build-core.yml
+    with:
+      tooling-ref: ${{ github.sha }}
