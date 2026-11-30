@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Build a static XCFramework from a checked-out engine and its pinned build config."""
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+
+MATRIX = [
+    ("iphoneos", "ios17.0", "", ("arm64",)),
+    ("iphonesimulator", "ios17.0", "-simulator", ("arm64", "x86_64")),
+    ("appletvos", "tvos17.0", "", ("arm64",)),
+    ("appletvsimulator", "tvos17.0", "-simulator", ("arm64", "x86_64")),
+    ("macosx", "macos14.0", "", ("arm64", "x86_64")),
+    ("macosx", "ios17.0", "-macabi", ("arm64", "x86_64")),
+    ("xros", "xros1.0", "", ("arm64",)),
+    ("xrsimulator", "xros1.0", "-simulator", ("arm64",)),
+    ("watchos", "watchos9.0", "", ("arm64_32",)),
+    ("watchsimulator", "watchos9.0", "-simulator", ("arm64", "x86_64")),
+]
+
+
+def run(*command):
+    subprocess.run(command, check=True)
+
+
+def output(*command):
+    return subprocess.check_output(command, text=True).strip()
+
+
+def main():
+    root, destination = (Path(arg).resolve() for arg in sys.argv[1:])
+    config = json.loads((root / "engine.json").read_text())
+    engine = root / config["engine"]
+    if output("git", "-C", engine, "rev-parse", "HEAD") != config["revision"]:
+        raise SystemExit("Engine checkout does not match engine.json")
+    if output("git", "-C", engine, "status", "--porcelain"):
+        raise SystemExit("Engine checkout has local changes")
+
+    destination.mkdir(parents=True)
+    name = config["module"]
+    headers = destination / "Headers"
+    for source, installed in config["headers"].items():
+        target = headers / installed
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / source, target)
+    modulemap = [f"module {name} {{"]
+    modulemap.extend(f'    header "{header}"' for header in config["headers"].values())
+    modulemap.extend(f'    link "{library}"' for library in config["link"])
+    modulemap.extend(["    export *", "}"])
+    (headers / "module.modulemap").write_text("\n".join(modulemap) + "\n")
+
+    libraries = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as executor:
+        for sdk, platform, variant, architectures in MATRIX:
+            sysroot = output("xcrun", "--sdk", sdk, "--show-sdk-path")
+            compiler = output("xcrun", "--sdk", sdk, "--find", config["compiler"])
+            slice_dir = destination / (sdk + variant)
+            slice_dir.mkdir()
+            archives = []
+            for arch in architectures:
+                objects = slice_dir / arch
+                objects.mkdir()
+                flags = [
+                    "-target", f"{arch}-apple-{platform}{variant}", "-isysroot", sysroot,
+                    "-O2", "-DNDEBUG", "-I", str(root / "include"), *config["flags"],
+                    *(f"-I{root / path}" for path in config["includes"]),
+                ]
+                paths = [objects / f"{index}.o" for index in range(len(config["sources"]))]
+                jobs = [
+                    executor.submit(run, compiler, *flags, "-c", root / source, "-o", obj)
+                    for source, obj in zip(config["sources"], paths, strict=True)
+                ]
+                for job in jobs:
+                    job.result()
+                archive = objects / f"{name}.a"
+                run("xcrun", "libtool", "-static", "-o", archive, *paths)
+                archives.append(archive)
+            library = slice_dir / f"{name}.a"
+            run("xcrun", "lipo", "-create", *archives, "-output", library)
+            actual = output("xcrun", "lipo", "-archs", library).split()
+            if set(actual) != set(architectures):
+                raise SystemExit(f"{sdk}{variant}: unexpected architectures {actual}")
+            libraries.extend(["-library", library, "-headers", headers])
+
+    framework = destination / f"{name}.xcframework"
+    run("xcodebuild", "-create-xcframework", *libraries, "-output", framework)
+    with (framework / "Info.plist").open("rb") as info:
+        slices = plistlib.load(info)["AvailableLibraries"]
+    if len(slices) != len(MATRIX):
+        raise SystemExit("Unexpected XCFramework slice count")
+    shutil.copyfile(root / config["license"], framework / "LICENSE.txt")
+    archive = destination / f"{name}.xcframework.zip"
+    run("ditto", "-c", "-k", "--keepParent", framework, archive)
+    (destination / "checksum.txt").write_text(
+        output("swift", "package", "compute-checksum", archive) + "\n"
+    )
+
+
+if __name__ == "__main__":
+    main()
