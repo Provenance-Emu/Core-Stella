@@ -17,7 +17,16 @@ url="https://github.com/$repo/releases/download/$tag/$asset"
 [[ $checksum == "$(cat "$artifact_dir/checksum.txt")" ]]
 swift package dump-package | jq -e --arg module "$module" --arg url "$url" --arg checksum "$checksum" \
     'any(.targets[]; .name == $module and .url == $url and .checksum == $checksum)' >/dev/null
+manifest_commit=$(git rev-parse HEAD)
+remote_commit=$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+if [[ $manifest_commit != "$remote_commit" ]]; then
+    echo "The remote tag must identify the checked-out manifest commit." >&2
+    exit 1
+fi
 gh api "repos/$repo/immutable-releases" --jq .enabled | grep -qx true
 gh release create "$tag" "$artifact_dir/$asset" "$artifact_dir/checksum.txt" \
     --repo "$repo" --verify-tag --draft --title "$tag" --notes "Engine revision: $revision"
 gh release edit "$tag" --repo "$repo" --draft=false
+gh release view "$tag" --repo "$repo" --json isImmutable,assets |
+    jq -e --arg asset "$asset" --arg digest "sha256:$checksum" \
+        '.isImmutable and any(.assets[]; .name == $asset and .digest == $digest)' >/dev/null
