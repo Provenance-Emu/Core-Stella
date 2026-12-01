@@ -78,7 +78,7 @@ def main():
                 print(f"Building {arch}-apple-{platform}{variant}", flush=True)
                 flags = [
                     "-target", f"{arch}-apple-{platform}{variant}", "-isysroot", sysroot,
-                    "-O2", "-DNDEBUG", "-I", str(root / "include"), *config["flags"],
+                    "-O2", "-gline-tables-only", f"-fdebug-prefix-map={root}=.", "-DNDEBUG", "-I", str(root / "include"), *config["flags"],
                     *(f"-I{root / path}" for path in config["includes"]),
                 ]
                 prefix = config.get("platform_prefix_headers", {}).get(sdk, config.get("prefix_header"))

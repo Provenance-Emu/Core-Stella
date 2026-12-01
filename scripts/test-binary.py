@@ -48,6 +48,13 @@ def main():
                     root / "smoke/main.m", library, *(f"-l{lib}" for lib in config["link"]),
                     "-o", binary,
                 )
+                # The smoke consumer is built without -g, so these line records must come from the archive.
+                symbols = Path(scratch) / (target + ".dSYM")
+                builder.run("xcrun", "dsymutil", binary, "-o", symbols)
+                with tempfile.TemporaryFile(mode="w+") as lines:
+                    subprocess.run(["xcrun", "dwarfdump", "--debug-line", symbols], stdout=lines, check=True)
+                    lines.seek(0)
+                    assert any(line.startswith("0x") for line in lines), f"No linked core line table for {target}"
                 if sdk == "macosx" and not variant and arch == builder.output("uname", "-m"):
                     subprocess.run([binary], check=True)
                 tested.add(target)
