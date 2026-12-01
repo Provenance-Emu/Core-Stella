@@ -24,8 +24,18 @@ if [[ $manifest_commit != "$remote_commit" ]]; then
     exit 1
 fi
 gh api "repos/$repo/immutable-releases" --jq .enabled | grep -qx true
+notes=$(mktemp)
+trap 'rm -f "$notes"' EXIT
+{
+    printf 'Engine revision: `%s`\n\n' "$revision"
+    printf '| Platform | Minimum OS |\n| --- | --- |\n'
+    swift package dump-package | jq -er '
+        {"ios":"iOS","tvos":"tvOS","macos":"macOS","maccatalyst":"Mac Catalyst",
+         "visionos":"visionOS","watchos":"watchOS"} as $names |
+        .platforms[] | "| \($names[.platformName] // .platformName) | \(.version)+ |"'
+} > "$notes"
 gh release create "$tag" "$artifact_dir/$asset" "$artifact_dir/checksum.txt" \
-    --repo "$repo" --verify-tag --draft --title "$tag" --notes "Engine revision: $revision"
+    --repo "$repo" --verify-tag --draft --title "$tag" --notes-file "$notes"
 gh release edit "$tag" --repo "$repo" --draft=false
 gh release view "$tag" --repo "$repo" --json isImmutable,assets |
     jq -e --arg asset "$asset" --arg digest "sha256:$checksum" \
