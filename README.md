@@ -3,7 +3,7 @@
 Static Stella engine for Apple platforms. Provenance's Swift and Objective-C
 wrappers live in the Provenance repository.
 
-Add `https://github.com/Provenance-Emu/Core-Stella.git` at version `0.1.0`
+Add `https://github.com/Provenance-Emu/Core-Stella.git` at version `0.1.1`
 and depend on the `libstella` product.
 
 | Platform | Minimum OS | Architectures |
