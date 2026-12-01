@@ -36,6 +36,8 @@ def main():
             directory = framework / entry["LibraryIdentifier"]
             library = directory / entry["LibraryPath"]
             headers = directory / entry["HeadersPath"]
+            assert (headers / config["module"] / "module.modulemap").is_file(), "missing namespaced module map"
+            assert not (headers / "module.modulemap").exists(), "root module map conflicts with other XCFrameworks"
             sysroot = builder.output("xcrun", "--sdk", sdk, "--show-sdk-path")
             for arch in architectures:
                 target = f"{arch}-apple-{platform}{variant}"
