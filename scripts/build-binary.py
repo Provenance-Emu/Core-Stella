@@ -53,11 +53,16 @@ def main():
         target = headers / installed
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / source, target)
+    # Xcode installs static XCFramework headers from every dependency into the same include directory.
+    module_directory = headers / name
+    module_directory.mkdir(exist_ok=True)
     modulemap = [f"module {name} {{"]
-    modulemap.extend(f'    header "{header}"' for header in config["headers"].values())
+    for installed in config["headers"].values():
+        relative_header = os.path.relpath(headers / installed, module_directory)
+        modulemap.append(f'    header "{relative_header}"')
     modulemap.extend(f'    link "{library}"' for library in config["link"])
     modulemap.extend(["    export *", "}"])
-    (headers / "module.modulemap").write_text("\n".join(modulemap) + "\n")
+    (module_directory / "module.modulemap").write_text("\n".join(modulemap) + "\n")
 
     libraries = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as executor:
