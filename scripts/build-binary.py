@@ -49,10 +49,21 @@ def main():
     destination.mkdir(parents=True)
     name = config["module"]
     headers = destination / "Headers"
+    rewrites = config.get("header_rewrites", {})
     for source, installed in config["headers"].items():
         target = headers / installed
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / source, target)
+        # Flattened headers can't keep include paths that point into the engine's own tree.
+        if installed in rewrites:
+            text = target.read_text()
+            for old, new in rewrites[installed]:
+                if old not in text:
+                    raise SystemExit(f"{installed}: header rewrite target {old!r} not found")
+                text = text.replace(old, new)
+            target.write_text(text)
+    if unknown := set(rewrites) - set(config["headers"].values()):
+        raise SystemExit(f"header_rewrites names headers that are not installed: {sorted(unknown)}")
     # Xcode installs static XCFramework headers from every dependency into the same include directory.
     module_directory = headers / name
     module_directory.mkdir(exist_ok=True)

@@ -40,3 +40,12 @@ exported headers. The XCFramework includes the engine license.
    with GitHub immutable releases enabled.
 
 Consumers can report the exact engine revision from the GitHub release notes.
+
+## Shared tooling
+
+Other `Core-*` repositories call `.github/workflows/build-core.yml` and the
+scripts here at a pinned commit. `engine.json` may also set
+`header_rewrites`: for an installed header, a list of `[old, new]` string
+replacements applied after copying. Use it when flattening headers breaks an
+include path that pointed into the engine's tree. The build fails if a
+replacement no longer matches.
