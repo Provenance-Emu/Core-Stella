@@ -8,8 +8,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "libstella",
-            url: "https://github.com/Provenance-Emu/Core-Stella/releases/download/v0.1.2/libstella.xcframework.zip",
-            checksum: "204c34c3990893ba7e0731b6f70533c589649b8343a3f63aeb2b0d3fd06a84d1"
+            url: "https://github.com/Provenance-Emu/Core-Stella/releases/download/v0.1.3/libstella.xcframework.zip",
+            checksum: "3e12f87ef9dfde6f58ac3654fd861ff00a47f1fd15a36386e9191c4dd1bd7213"
         )
     ]
 )
