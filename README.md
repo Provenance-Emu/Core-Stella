@@ -28,16 +28,21 @@ exported headers. The XCFramework includes the engine license.
 
 1. Update the submodule and `engine.json` together. Review the upstream build
    definitions and update the source list and headers as needed.
-2. Run **Package XCFramework** on the source revision. The workflow builds and
-   links a consumer for every listed architecture and runs a macOS SwiftPM
-   consumer. Download the `xcframework` workflow artifact.
-3. Update the versioned URL and checksum in `Package.swift`, commit, and push
-   a new version tag. Use the exact ZIP from the verified build.
-4. From the package checkout, run the shared
-   `scripts/publish-binary.sh Provenance-Emu/Core-Stella TAG ARTIFACT_DIRECTORY`
-   from [Core-Stella](https://github.com/Provenance-Emu/Core-Stella). It checks
-   the manifest and checksum, attaches the files to a draft, and publishes
-   with GitHub immutable releases enabled.
+2. Merge to `master`. **Package XCFramework** builds and links a consumer for
+   every listed architecture and runs a macOS SwiftPM consumer, then releases
+   that exact ZIP as the next patch version.
+
+The release waits five minutes after the merge; a second merge in that time
+cancels it and releases both together. A merge that changes only CI, docs or
+`smoke/` releases nothing. For a minor or major version, run **Package
+XCFramework** by hand with the tag (`vMAJOR.MINOR.PATCH`); later merges count
+up from it. A core with no release yet needs this once.
+
+The release commit points `Package.swift` at the new archive and carries the
+tag. It sits on no branch, so `Package.swift` on `master` keeps naming an older
+release; depend on a version tag, not on the branch.
+`scripts/publish-binary.sh` checks the manifest and checksum, attaches the
+files to a draft, and publishes with GitHub immutable releases enabled.
 
 Consumers can report the exact engine revision from the GitHub release notes.
 
