@@ -23,7 +23,11 @@ if [[ $manifest_commit != "$remote_commit" ]]; then
     echo "The remote tag must identify the checked-out manifest commit." >&2
     exit 1
 fi
-gh api "repos/$repo/immutable-releases" --jq .enabled | grep -qx true
+# Reading the setting needs administration access, which the Actions token cannot
+# have. There the published release is still required to be immutable below.
+if [[ -z "${GITHUB_ACTIONS:-}" ]]; then
+    gh api "repos/$repo/immutable-releases" --jq .enabled | grep -qx true
+fi
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 {

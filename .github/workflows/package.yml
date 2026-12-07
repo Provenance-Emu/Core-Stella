@@ -1,9 +1,19 @@
 name: Package XCFramework
+
+# Builds and verifies the archive on every push and pull request. A merge to master
+# then releases it as the next patch version, five minutes after the last merge,
+# unless nothing that ships changed. Run it by hand with a version for a minor or
+# major release.
 on:
   push:
     branches: [master, "codex/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Tag to release (vMAJOR.MINOR.PATCH); leave empty to build only
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -13,3 +23,14 @@ jobs:
     uses: ./.github/workflows/build-core.yml
     with:
       tooling-ref: ${{ github.sha }}
+
+  release:
+    needs: package
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/master') || inputs.version != '' }}
+    uses: ./.github/workflows/release-core.yml
+    permissions:
+      contents: write
+    with:
+      tooling-ref: ${{ github.sha }}
+      version: ${{ inputs.version }}
+      settle-minutes: 5
