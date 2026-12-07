@@ -65,13 +65,13 @@ def main():
         shutil.copyfile(root / source, target)
         # Flattened headers can't keep include paths that point into the engine's own tree.
         if installed in rewrites:
-            # Latin-1 maps every byte to one character, so headers in any encoding round-trip unchanged.
-            text = target.read_text(encoding="latin-1")
+            # Rewrite bytes, not text, so headers in any encoding keep every other byte unchanged.
+            data = target.read_bytes()
             for old, new in rewrites[installed]:
-                if old not in text:
+                if old.encode() not in data:
                     raise SystemExit(f"{installed}: header rewrite target {old!r} not found")
-                text = text.replace(old, new)
-            target.write_text(text, encoding="latin-1")
+                data = data.replace(old.encode(), new.encode())
+            target.write_bytes(data)
     # Xcode installs static XCFramework headers from every dependency into the same include directory.
     module_directory = headers / name
     module_directory.mkdir(exist_ok=True)
