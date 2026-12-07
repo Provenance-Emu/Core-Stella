@@ -50,20 +50,28 @@ def main():
     name = config["module"]
     headers = destination / "Headers"
     rewrites = config.get("header_rewrites", {})
+    # Check every rule before copying anything, so a bad config fails fast.
+    if unknown := set(rewrites) - set(config["headers"].values()):
+        raise SystemExit(f"header_rewrites names headers that are not installed: {sorted(unknown)}")
+    for installed, rules in rewrites.items():
+        for rule in rules:
+            if not (isinstance(rule, list) and len(rule) == 2 and all(isinstance(part, str) for part in rule)):
+                raise SystemExit(f"{installed}: header rewrite {rule!r} must be [old, new] strings")
+            if not rule[0]:
+                raise SystemExit(f"{installed}: header rewrite has an empty target")
     for source, installed in config["headers"].items():
         target = headers / installed
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / source, target)
         # Flattened headers can't keep include paths that point into the engine's own tree.
         if installed in rewrites:
-            text = target.read_text()
+            # Latin-1 maps every byte to one character, so headers in any encoding round-trip unchanged.
+            text = target.read_text(encoding="latin-1")
             for old, new in rewrites[installed]:
                 if old not in text:
                     raise SystemExit(f"{installed}: header rewrite target {old!r} not found")
                 text = text.replace(old, new)
-            target.write_text(text)
-    if unknown := set(rewrites) - set(config["headers"].values()):
-        raise SystemExit(f"header_rewrites names headers that are not installed: {sorted(unknown)}")
+            target.write_text(text, encoding="latin-1")
     # Xcode installs static XCFramework headers from every dependency into the same include directory.
     module_directory = headers / name
     module_directory.mkdir(exist_ok=True)
