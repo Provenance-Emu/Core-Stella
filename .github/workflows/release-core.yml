@@ -94,11 +94,9 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.release == 'true' }}
     runs-on: xcode-27
-    # One at a time per core, and never cancelled: a tag without its release is a
-    # version that cannot resolve.
-    concurrency:
-      group: core-publish-${{ github.repository }}
-      cancel-in-progress: false
+    # No concurrency group: a group keeps one waiting job and drops the rest, which
+    # would lose a release, and nothing may cancel a job between its tag and its
+    # release. Releases that publish together are told apart by the tag push instead.
     permissions:
       contents: write
     env:
@@ -122,18 +120,26 @@ jobs:
         run: |
           set -euo pipefail
           tooling="$RUNNER_TEMP/core-tooling/scripts"
-          tag="${REQUESTED:-$("$tooling/auto-release.sh" next-version "$PWD")}"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "Tag $tag already exists" >&2
-            exit 1
-          fi
-          "$tooling/auto-release.sh" stamp "$PWD" "$GITHUB_REPOSITORY" "$tag" "$RUNNER_TEMP/output"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "release: $tag" Package.swift
-          git tag "$tag"
-          git push origin "refs/tags/$tag"
-          echo "TAG=$tag" >> "$GITHUB_ENV"
+          source=$(git rev-parse HEAD)
+          # The remote takes a tag once. An automatic release that loses the push to
+          # another release takes the version after it.
+          for _ in 1 2 3 4 5; do
+            tag="${REQUESTED:-$("$tooling/auto-release.sh" next-version "$PWD")}"
+            "$tooling/auto-release.sh" stamp "$PWD" "$GITHUB_REPOSITORY" "$tag" "$RUNNER_TEMP/output"
+            git commit -m "release: $tag" Package.swift
+            git tag "$tag"
+            if git push origin "refs/tags/$tag"; then
+              echo "TAG=$tag" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            [[ -z "$REQUESTED" ]] || break
+            git tag -d "$tag"
+            git reset --hard "$source"
+          done
+          echo "Could not tag $tag" >&2
+          exit 1
       - name: Publish the immutable release
         run: |
           "$RUNNER_TEMP/core-tooling/scripts/publish-binary.sh" "$GITHUB_REPOSITORY" "$TAG" "$RUNNER_TEMP/output"
