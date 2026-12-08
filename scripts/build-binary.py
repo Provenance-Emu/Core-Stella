@@ -156,7 +156,14 @@ def main():
         slices = plistlib.load(info)["AvailableLibraries"]
     if len(slices) != len(MATRIX):
         raise SystemExit("Unexpected XCFramework slice count")
-    shutil.copyfile(root / config["license"], framework / "LICENSE.txt")
+    licenses = config["license"]
+    if isinstance(licenses, str):
+        licenses = [licenses]
+    if len(licenses) == 1:
+        shutil.copyfile(root / licenses[0], framework / "LICENSE.txt")
+    else:
+        notices = (f"== {path} ==\n\n{(root / path).read_text()}" for path in licenses)
+        (framework / "LICENSE.txt").write_text("\n\n".join(notices))
     archive = destination / f"{name}.xcframework.zip"
     run("ditto", "-c", "-k", "--keepParent", framework, archive)
     (destination / "checksum.txt").write_text(

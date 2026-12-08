@@ -67,3 +67,5 @@ defaults to `smoke/main.m`.
 `module_headers` limits the module map to some installed headers (default:
 all of them); the rest are installed for those headers to include, which suits
 an engine whose headers can't each be compiled on their own.
+`license` is one path or a list; a list (for an engine that bundles code under
+other licenses) is joined into `LICENSE.txt` with each file's path as a heading.
