@@ -32,32 +32,37 @@ def target_matrix(config):
 C_SUFFIXES = {".c", ".m"}
 
 
+def under(source, prefix):
+    """Whether a source lies under a `source_flags` key: the path itself or a directory of it."""
+    prefix = prefix.rstrip("/")
+    return source == prefix or source.startswith(prefix + "/")
+
+
 def source_flags(root, config, source):
-    """Flags for one source: its language's, then those of every `source_flags` prefix it starts with.
+    """Flags for one source: its language's, then those of every `source_flags` key it lies under.
 
     A `-I` path there is relative to the repository, like `includes`.
     """
     flags = list(config.get("c_flags" if Path(source).suffix in C_SUFFIXES else "cxx_flags", []))
-    licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
-    if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
-        raise SystemExit("license must name one or more files")
     for prefix, extra in config.get("source_flags", {}).items():
-        if source.startswith(prefix):
+        if under(source, prefix):
             flags.extend(f"-I{root / flag[2:]}" if flag.startswith("-I") else flag for flag in extra)
     return flags
 
 
-def prefix_flags(source, precompiled, prefix_path, config):
-    """How a source gets the prefix header: the shared PCH, or the header itself where its flags differ.
+def prefix_mode(source, config):
+    """How a source gets the prefix header: "pch", "text" or None.
 
-    C sources get none, because the PCH is C++. A PCH only accepts sources built with its own
-    language options and macros, so a source under a `source_flags` prefix includes the header as text.
+    The PCH is plain C++ built with the shared flags, and Clang only loads it into a source with the
+    same language and options. C and Objective-C sources get no prefix; Objective-C++ sources and
+    sources with their own `source_flags` include the header as text.
     """
-    if not precompiled or Path(source).suffix in C_SUFFIXES:
-        return []
-    if any(source.startswith(prefix) for prefix in config.get("source_flags", {})):
-        return ["-include", prefix_path]
-    return ["-include-pch", precompiled]
+    suffix = Path(source).suffix
+    if suffix in C_SUFFIXES:
+        return None
+    if suffix == ".mm" or any(under(source, prefix) for prefix in config.get("source_flags", {})):
+        return "text"
+    return "pch"
 
 
 def run(*command):
@@ -80,8 +85,11 @@ def main():
     licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
     if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
         raise SystemExit("license must name one or more files")
+    licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
+    if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
+        raise SystemExit("license must name one or more files")
     for prefix, extra in config.get("source_flags", {}).items():
-        if not any(source.startswith(prefix) for source in config["sources"]):
+        if not any(under(source, prefix) for source in config["sources"]):
             raise SystemExit(f"source_flags prefix {prefix!r} matches no source")
         if "-I" in extra:
             raise SystemExit(f"source_flags {prefix!r}: write include paths as -Ipath, not -I path")
@@ -145,17 +153,20 @@ def main():
                     *(f"-I{root / path}" for path in config["includes"]),
                 ]
                 prefix = config.get("platform_prefix_headers", {}).get(sdk, config.get("prefix_header"))
-                precompiled = None
-                if prefix:
-                    precompiled = objects / "prefix.pch"
+                modes = [prefix_mode(source, config) if prefix else None for source in config["sources"]]
+                precompiled = objects / "prefix.pch"
+                if "pch" in modes:
                     run(compiler, *flags, *config.get("cxx_flags", []), "-x", "c++-header", root / prefix, "-o", precompiled)
+                prefix_args = {None: []}
+                if prefix:
+                    prefix_args.update(text=["-include", root / prefix], pch=["-include-pch", precompiled])
                 paths = [objects / f"{index}.o" for index in range(len(config["sources"]))]
                 jobs = [
                     executor.submit(
-                        run, compiler, *flags, *prefix_flags(source, precompiled, root / prefix if prefix else None, config),
-                        *source_flags(root, config, source), "-c", root / source, "-o", obj,
+                        run, compiler, *flags, *prefix_args[mode], *source_flags(root, config, source),
+                        "-c", root / source, "-o", obj,
                     )
-                    for source, obj in zip(config["sources"], paths, strict=True)
+                    for source, mode, obj in zip(config["sources"], modes, paths, strict=True)
                 ]
                 try:
                     for job in concurrent.futures.as_completed(jobs):

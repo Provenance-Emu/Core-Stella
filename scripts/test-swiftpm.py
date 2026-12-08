@@ -8,6 +8,11 @@ import sys
 import tempfile
 
 
+def swift_string(text):
+    """A Swift string literal for any text."""
+    return '"' + "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else f"\\u{{{ord(c):x}}}" for c in text) + '"'
+
+
 def main():
     repository = Path(sys.argv[1]).resolve()
     artifact = Path(sys.argv[2]).resolve()
@@ -19,8 +24,8 @@ def main():
         # The whole directory, so headers beside the smoke source still resolve.
         shutil.copytree((repository / smoke).parent, root / "Sources/Smoke")
         shutil.copyfile(artifact, root / artifact.name)
-        flags = json.dumps(config.get("smoke_flags", []))
-        settings = "cxxSettings" if smoke.suffix == ".mm" else "cSettings"
+        flags = ", ".join(swift_string(flag) for flag in config.get("smoke_flags", []))
+        settings = "cSettings" if smoke.suffix in {".c", ".m"} else "cxxSettings"
         (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
 import PackageDescription
 let package = Package(
@@ -30,7 +35,7 @@ let package = Package(
         .binaryTarget(name: "{module}", path: "{artifact.name}"),
         .executableTarget(
             name: "Smoke", dependencies: ["{module}"],
-            {settings}: [.unsafeFlags({flags})]
+            {settings}: [.unsafeFlags([{flags}])]
         )
     ]
 )
