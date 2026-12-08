@@ -16,7 +16,8 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         (root / "Sources/Smoke").mkdir(parents=True)
-        shutil.copyfile(repository / "smoke/main.m", root / "Sources/Smoke/main.m")
+        smoke = Path(config.get("smoke", "smoke/main.m"))
+        shutil.copyfile(repository / smoke, root / "Sources/Smoke" / smoke.name)
         shutil.copyfile(artifact, root / artifact.name)
         (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
 import PackageDescription

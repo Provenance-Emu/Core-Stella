@@ -45,7 +45,7 @@ def main():
                 builder.run(
                     "xcrun", "--sdk", sdk, "clang", "-target", target, "-isysroot", sysroot,
                     "-fmodules", f"-fmodules-cache-path={scratch}/modules", "-I", headers,
-                    root / "smoke/main.m", library, *(f"-l{lib}" for lib in config["link"]),
+                    root / config.get("smoke", "smoke/main.m"), library, *(f"-l{lib}" for lib in config["link"]),
                     "-o", binary,
                 )
                 # The smoke consumer is built without -g, so these line records must come from the archive.

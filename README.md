@@ -54,3 +54,10 @@ scripts here at a pinned commit. `engine.json` may also set
 replacements applied after copying. Use it when flattening headers breaks an
 include path that pointed into the engine's tree. The build fails if a
 replacement no longer matches.
+
+For an engine that mixes C and C++, set `compiler` to `clang` so each source
+compiles as the language of its extension, and put language-only flags in
+`c_flags` (for `.c` files) and `cxx_flags` (for everything else). An engine
+whose exported headers are C++ sets `module_requires` to `["cplusplus"]` and
+`smoke` to an Objective-C++ consumer such as `smoke/main.mm`; `smoke`
+defaults to `smoke/main.m`.

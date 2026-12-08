@@ -29,6 +29,14 @@ def target_matrix(config):
             for sdk, platform, variant, archs in MATRIX]
 
 
+C_SUFFIXES = {".c"}
+
+
+def language_flags(config, source):
+    """Flags for one source's language, so a mixed C and C++ engine builds with one compiler driver."""
+    return config.get("c_flags" if Path(source).suffix in C_SUFFIXES else "cxx_flags", [])
+
+
 def run(*command):
     subprocess.run(command, check=True)
 
@@ -76,6 +84,8 @@ def main():
     module_directory = headers / name
     module_directory.mkdir(exist_ok=True)
     modulemap = [f"module {name} {{"]
+    # A C++ engine's headers only import into C++ and Objective-C++ consumers.
+    modulemap.extend(f"    requires {feature}" for feature in config.get("module_requires", []))
     for installed in config["headers"].values():
         relative_header = os.path.relpath(headers / installed, module_directory)
         modulemap.append(f'    header "{relative_header}"')
@@ -107,7 +117,7 @@ def main():
                     flags.extend(["-include-pch", precompiled])
                 paths = [objects / f"{index}.o" for index in range(len(config["sources"]))]
                 jobs = [
-                    executor.submit(run, compiler, *flags, "-c", root / source, "-o", obj)
+                    executor.submit(run, compiler, *flags, *language_flags(config, source), "-c", root / source, "-o", obj)
                     for source, obj in zip(config["sources"], paths, strict=True)
                 ]
                 try:
