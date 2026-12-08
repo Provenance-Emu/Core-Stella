@@ -72,4 +72,5 @@ headers need) are passed when both smoke checks compile it.
 all of them); the rest are installed for those headers to include, which suits
 an engine whose headers can't each be compiled on their own.
 `license` is one path or a list; a list (for an engine that bundles code under
-other licenses) is joined into `LICENSE.txt` with each file's path as a heading.
+other licenses) is joined into `LICENSE.txt` with each file's path as a heading,
+and a merge that changes any of them releases.

@@ -15,9 +15,9 @@ def main():
     module = config["module"]
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        (root / "Sources/Smoke").mkdir(parents=True)
         smoke = Path(config.get("smoke", "smoke/main.m"))
-        shutil.copyfile(repository / smoke, root / "Sources/Smoke" / smoke.name)
+        # The whole directory, so headers beside the smoke source still resolve.
+        shutil.copytree((repository / smoke).parent, root / "Sources/Smoke")
         shutil.copyfile(artifact, root / artifact.name)
         flags = json.dumps(config.get("smoke_flags", []))
         settings = "cxxSettings" if smoke.suffix == ".mm" else "cSettings"

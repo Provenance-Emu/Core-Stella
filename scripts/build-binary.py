@@ -38,6 +38,9 @@ def source_flags(root, config, source):
     A `-I` path there is relative to the repository, like `includes`.
     """
     flags = list(config.get("c_flags" if Path(source).suffix in C_SUFFIXES else "cxx_flags", []))
+    licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
+    if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
+        raise SystemExit("license must name one or more files")
     for prefix, extra in config.get("source_flags", {}).items():
         if source.startswith(prefix):
             flags.extend(f"-I{root / flag[2:]}" if flag.startswith("-I") else flag for flag in extra)
@@ -74,6 +77,9 @@ def main():
     if output("git", "-C", engine, "status", "--porcelain"):
         raise SystemExit("Engine checkout has local changes")
 
+    licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
+    if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
+        raise SystemExit("license must name one or more files")
     for prefix, extra in config.get("source_flags", {}).items():
         if not any(source.startswith(prefix) for source in config["sources"]):
             raise SystemExit(f"source_flags prefix {prefix!r} matches no source")
@@ -176,12 +182,12 @@ def main():
         raise SystemExit("Unexpected XCFramework slice count")
     licenses = config["license"]
     if isinstance(licenses, str):
-        licenses = [licenses]
-    if len(licenses) == 1:
-        shutil.copyfile(root / licenses[0], framework / "LICENSE.txt")
+        shutil.copyfile(root / licenses, framework / "LICENSE.txt")
     else:
-        notices = (f"== {path} ==\n\n{(root / path).read_text()}" for path in licenses)
-        (framework / "LICENSE.txt").write_text("\n\n".join(notices))
+        # Bytes, so a notice in any encoding is copied as it is.
+        (framework / "LICENSE.txt").write_bytes(
+            b"\n\n".join(f"== {path} ==\n\n".encode() + (root / path).read_bytes() for path in licenses)
+        )
     archive = destination / f"{name}.xcframework.zip"
     run("ditto", "-c", "-k", "--keepParent", framework, archive)
     (destination / "checksum.txt").write_text(
