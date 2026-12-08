@@ -19,6 +19,8 @@ def main():
         smoke = Path(config.get("smoke", "smoke/main.m"))
         shutil.copyfile(repository / smoke, root / "Sources/Smoke" / smoke.name)
         shutil.copyfile(artifact, root / artifact.name)
+        flags = json.dumps(config.get("smoke_flags", []))
+        settings = "cxxSettings" if smoke.suffix == ".mm" else "cSettings"
         (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
 import PackageDescription
 let package = Package(
@@ -26,7 +28,10 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .binaryTarget(name: "{module}", path: "{artifact.name}"),
-        .executableTarget(name: "Smoke", dependencies: ["{module}"])
+        .executableTarget(
+            name: "Smoke", dependencies: ["{module}"],
+            {settings}: [.unsafeFlags({flags})]
+        )
     ]
 )
 """)

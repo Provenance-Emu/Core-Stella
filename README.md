@@ -57,13 +57,17 @@ replacement no longer matches.
 
 For an engine that mixes C and C++, set `compiler` to `clang` so each source
 compiles as the language of its extension, and put language-only flags in
-`c_flags` (for `.c` files) and `cxx_flags` (for everything else).
+`c_flags` (for `.c` and `.m` files) and `cxx_flags` (for everything else).
 `source_flags` maps a source path prefix to flags for the sources under it,
 such as a subsystem's own include directories (`-I` paths are relative to the
-repository, like `includes`); each prefix must match a source. An engine
+repository, like `includes`, and are written `-Ipath`); each prefix must
+match a source. A `prefix_header` is precompiled with `cxx_flags` for the
+other C++ sources; sources under a `source_flags` prefix include it as text,
+and C and Objective-C sources don't get it. An engine
 whose exported headers are C++ sets `module_requires` to `["cplusplus"]` and
 `smoke` to an Objective-C++ consumer such as `smoke/main.mm`; `smoke`
-defaults to `smoke/main.m`.
+defaults to `smoke/main.m`. `smoke_flags` (such as a `-std=` the exported
+headers need) are passed when both smoke checks compile it.
 `module_headers` limits the module map to some installed headers (default:
 all of them); the rest are installed for those headers to include, which suits
 an engine whose headers can't each be compiled on their own.
