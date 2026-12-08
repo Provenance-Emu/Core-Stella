@@ -54,3 +54,25 @@ scripts here at a pinned commit. `engine.json` may also set
 replacements applied after copying. Use it when flattening headers breaks an
 include path that pointed into the engine's tree. The build fails if a
 replacement no longer matches.
+
+For an engine that mixes C and C++, set `compiler` to `clang` so each source
+compiles as the language of its extension, and put language-only flags in
+`c_flags` (for `.c` and `.m` files, unless `compiler` is `clang++`) and `cxx_flags` (for everything else).
+`source_flags` maps a source file or directory to flags for the sources under it,
+such as a subsystem's own include directories (`-I` paths are relative to the
+repository, like `includes`, and are written `-Ipath`); each prefix must
+match a source. A `prefix_header` is precompiled with `cxx_flags` for the
+other C++ sources; Objective-C++ sources and sources under a `source_flags` key
+include it as text, and C and Objective-C sources don't get it. An engine
+whose exported headers are C++ sets `module_requires` to `["cplusplus"]` and
+`smoke` to an Objective-C++ consumer such as `smoke/main.mm`; `smoke`
+defaults to `smoke/main.m`. `smoke_flags` (such as a `-std=` the exported
+headers need) are passed when both smoke checks compile it; they run in
+different directories, so put any header the smoke source needs beside it
+rather than naming a path.
+`module_headers` limits the module map to some installed headers (default:
+all of them); the rest are installed for those headers to include, which suits
+an engine whose headers can't each be compiled on their own.
+`license` is one path or a list; a list (for an engine that bundles code under
+other licenses) is joined into `LICENSE.txt` with each file's path as a heading,
+and a merge that changes any of them releases.

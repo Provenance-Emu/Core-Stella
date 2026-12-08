@@ -29,6 +29,46 @@ def target_matrix(config):
             for sdk, platform, variant, archs in MATRIX]
 
 
+C_SUFFIXES = {".c", ".m"}
+
+
+def is_c(source, config):
+    """Whether a source compiles as C or Objective-C: clang++ treats every input as C++."""
+    return Path(source).suffix in C_SUFFIXES and config["compiler"] != "clang++"
+
+
+def under(source, prefix):
+    """Whether a source lies under a `source_flags` key: the path itself or a directory of it."""
+    prefix = prefix.rstrip("/")
+    return source == prefix or source.startswith(prefix + "/")
+
+
+def source_flags(root, config, source):
+    """Flags for one source: its language's, then those of every `source_flags` key it lies under.
+
+    A `-I` path there is relative to the repository, like `includes`.
+    """
+    flags = list(config.get("c_flags" if is_c(source, config) else "cxx_flags", []))
+    for prefix, extra in config.get("source_flags", {}).items():
+        if under(source, prefix):
+            flags.extend(f"-I{root / flag[2:]}" if flag.startswith("-I") else flag for flag in extra)
+    return flags
+
+
+def prefix_mode(source, config):
+    """How a source gets the prefix header: "pch", "text" or None.
+
+    The PCH is plain C++ built with the shared flags, and Clang only loads it into a source with the
+    same language and options. C and Objective-C sources get no prefix; Objective-C++ sources and
+    sources with their own `source_flags` include the header as text.
+    """
+    if is_c(source, config):
+        return None
+    if Path(source).suffix == ".mm" or any(under(source, prefix) for prefix in config.get("source_flags", {})):
+        return "text"
+    return "pch"
+
+
 def run(*command):
     subprocess.run(command, check=True)
 
@@ -46,6 +86,17 @@ def main():
     if output("git", "-C", engine, "status", "--porcelain"):
         raise SystemExit("Engine checkout has local changes")
 
+    licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
+    if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
+        raise SystemExit("license must name one or more files")
+    licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
+    if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
+        raise SystemExit("license must name one or more files")
+    for prefix, extra in config.get("source_flags", {}).items():
+        if not any(under(source, prefix) for source in config["sources"]):
+            raise SystemExit(f"source_flags prefix {prefix!r} matches no source")
+        if "-I" in extra:
+            raise SystemExit(f"source_flags {prefix!r}: write include paths as -Ipath, not -I path")
     destination.mkdir(parents=True)
     name = config["module"]
     headers = destination / "Headers"
@@ -76,7 +127,12 @@ def main():
     module_directory = headers / name
     module_directory.mkdir(exist_ok=True)
     modulemap = [f"module {name} {{"]
-    for installed in config["headers"].values():
+    # A C++ engine's headers only import into C++ and Objective-C++ consumers.
+    modulemap.extend(f"    requires {feature}" for feature in config.get("module_requires", []))
+    module_headers = config.get("module_headers", list(config["headers"].values()))
+    if unknown := set(module_headers) - set(config["headers"].values()):
+        raise SystemExit(f"module_headers names headers that are not installed: {sorted(unknown)}")
+    for installed in module_headers:
         relative_header = os.path.relpath(headers / installed, module_directory)
         modulemap.append(f'    header "{relative_header}"')
     modulemap.extend(f'    link "{library}"' for library in config["link"])
@@ -101,14 +157,20 @@ def main():
                     *(f"-I{root / path}" for path in config["includes"]),
                 ]
                 prefix = config.get("platform_prefix_headers", {}).get(sdk, config.get("prefix_header"))
+                modes = [prefix_mode(source, config) if prefix else None for source in config["sources"]]
+                precompiled = objects / "prefix.pch"
+                if "pch" in modes:
+                    run(compiler, *flags, *config.get("cxx_flags", []), "-x", "c++-header", root / prefix, "-o", precompiled)
+                prefix_args = {None: []}
                 if prefix:
-                    precompiled = objects / "prefix.pch"
-                    run(compiler, *flags, "-x", "c++-header", root / prefix, "-o", precompiled)
-                    flags.extend(["-include-pch", precompiled])
+                    prefix_args.update(text=["-include", root / prefix], pch=["-include-pch", precompiled])
                 paths = [objects / f"{index}.o" for index in range(len(config["sources"]))]
                 jobs = [
-                    executor.submit(run, compiler, *flags, "-c", root / source, "-o", obj)
-                    for source, obj in zip(config["sources"], paths, strict=True)
+                    executor.submit(
+                        run, compiler, *flags, *prefix_args[mode], *source_flags(root, config, source),
+                        "-c", root / source, "-o", obj,
+                    )
+                    for source, mode, obj in zip(config["sources"], modes, paths, strict=True)
                 ]
                 try:
                     for job in concurrent.futures.as_completed(jobs):
@@ -133,7 +195,14 @@ def main():
         slices = plistlib.load(info)["AvailableLibraries"]
     if len(slices) != len(MATRIX):
         raise SystemExit("Unexpected XCFramework slice count")
-    shutil.copyfile(root / config["license"], framework / "LICENSE.txt")
+    licenses = config["license"]
+    if isinstance(licenses, str):
+        shutil.copyfile(root / licenses, framework / "LICENSE.txt")
+    else:
+        # Bytes, so a notice in any encoding is copied as it is.
+        (framework / "LICENSE.txt").write_bytes(
+            b"\n\n".join(f"== {path} ==\n\n".encode() + (root / path).read_bytes() for path in licenses)
+        )
     archive = destination / f"{name}.xcframework.zip"
     run("ditto", "-c", "-k", "--keepParent", framework, archive)
     (destination / "checksum.txt").write_text(

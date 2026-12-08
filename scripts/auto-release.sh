@@ -32,7 +32,10 @@ plan)
     fi
     # A tag made here sits one commit off the branch; an older one is on it.
     released="$(git -C "$repo" merge-base "$latest" "$commit")"
-    shipped="$(git -C "$repo" diff --name-only "$released" "$commit" | grep -Ev "$ignored_pattern" || true)"
+    changed="$(git -C "$repo" diff --name-only "$released" "$commit")"
+    # The engine.json `license` files go into the archive whatever their names.
+    licenses="$(git -C "$repo" show "$commit:engine.json" | jq -r '.license | if type == "array" then .[] else . end')"
+    shipped="$( (grep -Ev "$ignored_pattern" <<<"$changed"; grep -Fx -f <(printf '%s\n' "$licenses") <<<"$changed") | sort -u | sed '/^$/d' || true)"
     if [[ -z "$shipped" ]]; then
         echo "release=false"
         echo "reason=nothing that ships changed since $latest"

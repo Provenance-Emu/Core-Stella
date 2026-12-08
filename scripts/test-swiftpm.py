@@ -8,6 +8,14 @@ import sys
 import tempfile
 
 
+HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx", ".inc"}
+
+
+def swift_string(text):
+    """A Swift string literal for any text."""
+    return '"' + "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else f"\\u{{{ord(c):x}}}" for c in text) + '"'
+
+
 def main():
     repository = Path(sys.argv[1]).resolve()
     artifact = Path(sys.argv[2]).resolve()
@@ -15,9 +23,16 @@ def main():
     module = config["module"]
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        (root / "Sources/Smoke").mkdir(parents=True)
-        shutil.copyfile(repository / "smoke/main.m", root / "Sources/Smoke/main.m")
+        smoke = Path(config.get("smoke", "smoke/main.m"))
+        # The source and the headers beside it, which it may include.
+        target = root / "Sources/Smoke"
+        target.mkdir(parents=True)
+        for path in (repository / smoke).parent.iterdir():
+            if path.name == smoke.name or (path.is_file() and path.suffix in HEADER_SUFFIXES):
+                shutil.copyfile(path, target / path.name)
         shutil.copyfile(artifact, root / artifact.name)
+        flags = ", ".join(swift_string(flag) for flag in config.get("smoke_flags", []))
+        settings = "cSettings" if smoke.suffix in {".c", ".m"} else "cxxSettings"
         (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
 import PackageDescription
 let package = Package(
@@ -25,7 +40,10 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .binaryTarget(name: "{module}", path: "{artifact.name}"),
-        .executableTarget(name: "Smoke", dependencies: ["{module}"])
+        .executableTarget(
+            name: "Smoke", dependencies: ["{module}"], sources: [{swift_string(smoke.name)}],
+            {settings}: [.unsafeFlags([{flags}])]
+        )
     ]
 )
 """)
