@@ -64,3 +64,6 @@ repository, like `includes`); each prefix must match a source. An engine
 whose exported headers are C++ sets `module_requires` to `["cplusplus"]` and
 `smoke` to an Objective-C++ consumer such as `smoke/main.mm`; `smoke`
 defaults to `smoke/main.m`.
+`module_headers` limits the module map to some installed headers (default:
+all of them); the rest are installed for those headers to include, which suits
+an engine whose headers can't each be compiled on their own.

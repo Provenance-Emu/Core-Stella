@@ -96,7 +96,10 @@ def main():
     modulemap = [f"module {name} {{"]
     # A C++ engine's headers only import into C++ and Objective-C++ consumers.
     modulemap.extend(f"    requires {feature}" for feature in config.get("module_requires", []))
-    for installed in config["headers"].values():
+    module_headers = config.get("module_headers", list(config["headers"].values()))
+    if unknown := set(module_headers) - set(config["headers"].values()):
+        raise SystemExit(f"module_headers names headers that are not installed: {sorted(unknown)}")
+    for installed in module_headers:
         relative_header = os.path.relpath(headers / installed, module_directory)
         modulemap.append(f'    header "{relative_header}"')
     modulemap.extend(f'    link "{library}"' for library in config["link"])
