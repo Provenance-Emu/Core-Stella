@@ -8,6 +8,9 @@ import sys
 import tempfile
 
 
+HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx", ".inc"}
+
+
 def swift_string(text):
     """A Swift string literal for any text."""
     return '"' + "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else f"\\u{{{ord(c):x}}}" for c in text) + '"'
@@ -21,8 +24,12 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         smoke = Path(config.get("smoke", "smoke/main.m"))
-        # The whole directory, so headers beside the smoke source still resolve.
-        shutil.copytree((repository / smoke).parent, root / "Sources/Smoke")
+        # The source and the headers beside it, which it may include.
+        target = root / "Sources/Smoke"
+        target.mkdir(parents=True)
+        for path in (repository / smoke).parent.iterdir():
+            if path.name == smoke.name or (path.is_file() and path.suffix in HEADER_SUFFIXES):
+                shutil.copyfile(path, target / path.name)
         shutil.copyfile(artifact, root / artifact.name)
         flags = ", ".join(swift_string(flag) for flag in config.get("smoke_flags", []))
         settings = "cSettings" if smoke.suffix in {".c", ".m"} else "cxxSettings"
