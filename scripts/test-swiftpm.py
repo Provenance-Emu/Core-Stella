@@ -34,7 +34,7 @@ let package = Package(
     targets: [
         .binaryTarget(name: "{module}", path: "{artifact.name}"),
         .executableTarget(
-            name: "Smoke", dependencies: ["{module}"],
+            name: "Smoke", dependencies: ["{module}"], sources: [{swift_string(smoke.name)}],
             {settings}: [.unsafeFlags([{flags}])]
         )
     ]
