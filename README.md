@@ -57,7 +57,10 @@ replacement no longer matches.
 
 For an engine that mixes C and C++, set `compiler` to `clang` so each source
 compiles as the language of its extension, and put language-only flags in
-`c_flags` (for `.c` files) and `cxx_flags` (for everything else). An engine
+`c_flags` (for `.c` files) and `cxx_flags` (for everything else).
+`source_flags` maps a source path prefix to flags for the sources under it,
+such as a subsystem's own include directories (`-I` paths are relative to the
+repository, like `includes`); each prefix must match a source. An engine
 whose exported headers are C++ sets `module_requires` to `["cplusplus"]` and
 `smoke` to an Objective-C++ consumer such as `smoke/main.mm`; `smoke`
 defaults to `smoke/main.m`.

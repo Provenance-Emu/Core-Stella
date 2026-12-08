@@ -32,9 +32,16 @@ def target_matrix(config):
 C_SUFFIXES = {".c"}
 
 
-def language_flags(config, source):
-    """Flags for one source's language, so a mixed C and C++ engine builds with one compiler driver."""
-    return config.get("c_flags" if Path(source).suffix in C_SUFFIXES else "cxx_flags", [])
+def source_flags(root, config, source):
+    """Flags for one source: its language's, then those of every `source_flags` prefix it starts with.
+
+    A `-I` path there is relative to the repository, like `includes`.
+    """
+    flags = list(config.get("c_flags" if Path(source).suffix in C_SUFFIXES else "cxx_flags", []))
+    for prefix, extra in config.get("source_flags", {}).items():
+        if source.startswith(prefix):
+            flags.extend(f"-I{root / flag[2:]}" if flag.startswith("-I") else flag for flag in extra)
+    return flags
 
 
 def run(*command):
@@ -54,6 +61,9 @@ def main():
     if output("git", "-C", engine, "status", "--porcelain"):
         raise SystemExit("Engine checkout has local changes")
 
+    for prefix in config.get("source_flags", {}):
+        if not any(source.startswith(prefix) for source in config["sources"]):
+            raise SystemExit(f"source_flags prefix {prefix!r} matches no source")
     destination.mkdir(parents=True)
     name = config["module"]
     headers = destination / "Headers"
@@ -117,7 +127,7 @@ def main():
                     flags.extend(["-include-pch", precompiled])
                 paths = [objects / f"{index}.o" for index in range(len(config["sources"]))]
                 jobs = [
-                    executor.submit(run, compiler, *flags, *language_flags(config, source), "-c", root / source, "-o", obj)
+                    executor.submit(run, compiler, *flags, *source_flags(root, config, source), "-c", root / source, "-o", obj)
                     for source, obj in zip(config["sources"], paths, strict=True)
                 ]
                 try:
