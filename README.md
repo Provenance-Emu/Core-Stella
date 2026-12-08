@@ -57,7 +57,7 @@ replacement no longer matches.
 
 For an engine that mixes C and C++, set `compiler` to `clang` so each source
 compiles as the language of its extension, and put language-only flags in
-`c_flags` (for `.c` and `.m` files) and `cxx_flags` (for everything else).
+`c_flags` (for `.c` and `.m` files, unless `compiler` is `clang++`) and `cxx_flags` (for everything else).
 `source_flags` maps a source file or directory to flags for the sources under it,
 such as a subsystem's own include directories (`-I` paths are relative to the
 repository, like `includes`, and are written `-Ipath`); each prefix must

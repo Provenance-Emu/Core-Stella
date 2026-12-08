@@ -32,6 +32,11 @@ def target_matrix(config):
 C_SUFFIXES = {".c", ".m"}
 
 
+def is_c(source, config):
+    """Whether a source compiles as C or Objective-C: clang++ treats every input as C++."""
+    return Path(source).suffix in C_SUFFIXES and config["compiler"] != "clang++"
+
+
 def under(source, prefix):
     """Whether a source lies under a `source_flags` key: the path itself or a directory of it."""
     prefix = prefix.rstrip("/")
@@ -43,7 +48,7 @@ def source_flags(root, config, source):
 
     A `-I` path there is relative to the repository, like `includes`.
     """
-    flags = list(config.get("c_flags" if Path(source).suffix in C_SUFFIXES else "cxx_flags", []))
+    flags = list(config.get("c_flags" if is_c(source, config) else "cxx_flags", []))
     for prefix, extra in config.get("source_flags", {}).items():
         if under(source, prefix):
             flags.extend(f"-I{root / flag[2:]}" if flag.startswith("-I") else flag for flag in extra)
@@ -57,10 +62,9 @@ def prefix_mode(source, config):
     same language and options. C and Objective-C sources get no prefix; Objective-C++ sources and
     sources with their own `source_flags` include the header as text.
     """
-    suffix = Path(source).suffix
-    if suffix in C_SUFFIXES:
+    if is_c(source, config):
         return None
-    if suffix == ".mm" or any(under(source, prefix) for prefix in config.get("source_flags", {})):
+    if Path(source).suffix == ".mm" or any(under(source, prefix) for prefix in config.get("source_flags", {})):
         return "text"
     return "pch"
 
