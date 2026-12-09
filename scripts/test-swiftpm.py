@@ -33,6 +33,10 @@ def main():
         shutil.copyfile(artifact, root / artifact.name)
         flags = ", ".join(swift_string(flag) for flag in config.get("smoke_flags", []))
         settings = "cSettings" if smoke.suffix in {".c", ".m"} else "cxxSettings"
+        # A C++ consumer includes the headers rather than importing the module, so the module
+        # map's `link` lines never apply and it names the libraries itself, as Provenance does.
+        cplusplus = "cplusplus" in config.get("module_requires", [])
+        linked = ", ".join(f".linkedLibrary({swift_string(lib)})" for lib in config["link"]) if cplusplus else ""
         (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
 import PackageDescription
 let package = Package(
@@ -42,7 +46,8 @@ let package = Package(
         .binaryTarget(name: "{module}", path: "{artifact.name}"),
         .executableTarget(
             name: "Smoke", dependencies: ["{module}"], sources: [{swift_string(smoke.name)}],
-            {settings}: [.unsafeFlags([{flags}])]
+            {settings}: [.unsafeFlags([{flags}])],
+            linkerSettings: [{linked}]
         )
     ]
 )
