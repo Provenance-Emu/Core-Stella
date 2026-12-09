@@ -65,8 +65,9 @@ match a source. A `prefix_header` is precompiled with `cxx_flags` for the
 other C++ sources; Objective-C++ sources and sources under a `source_flags` key
 include it as text, and C and Objective-C sources don't get it. An engine
 whose exported headers are C++ sets `module_requires` to `["cplusplus"]`
-(its consumers include the headers, so they link the `link` libraries
-themselves; the module map can't do it for them) and
+(consumers that include the headers rather than import the module must
+link the `link` libraries themselves, as the SwiftPM smoke check does; the
+module map still lists them for consumers that import it) and
 `smoke` to an Objective-C++ consumer such as `smoke/main.mm`; `smoke`
 defaults to `smoke/main.m`. `smoke_flags` (such as a `-std=` the exported
 headers need) are passed when both smoke checks compile it; they run in

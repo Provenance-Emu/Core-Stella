@@ -135,6 +135,10 @@ def main():
     for installed in module_headers:
         relative_header = os.path.relpath(headers / installed, module_directory)
         modulemap.append(f'    header "{relative_header}"')
+    # Autolinking only reaches consumers that import the module. A C++ engine's
+    # consumers usually #include its headers instead, so they also link the
+    # `link` libraries themselves (test-swiftpm.py does the same); the lines stay
+    # for those that import it, such as Swift with C++ interop.
     modulemap.extend(f'    link "{library}"' for library in config["link"])
     modulemap.extend(["    export *", "}"])
     (module_directory / "module.modulemap").write_text("\n".join(modulemap) + "\n")
