@@ -91,13 +91,19 @@ def main():
     else:
         # The engine must be a real directory tree in this commit: not a
         # submodule (gitlink) or a symlink, which this commit doesn't pin.
-        entry = output("git", "-C", root, "ls-tree", "HEAD", "--", config["engine"])
-        if engine.is_symlink() or not engine.is_dir() or not entry.startswith("040000 tree "):
+        path = config["engine"].rstrip("/")
+        entry = output("git", "-C", root, "ls-tree", "-d", "HEAD", "--", path)
+        if engine.is_symlink() or not engine.is_dir() or not entry.startswith("040000 tree ") or not entry.endswith("\t" + path):
             raise SystemExit("engine names no submodule or tracked directory")
-        # Everything the build reads comes from this repository, so the whole
-        # worktree must match the commit, ignored files in the engine included.
-        if output("git", "-C", root, "status", "--porcelain", "--untracked-files=no") or \
-                output("git", "-C", root, "status", "--porcelain", "--ignored", "--", config["engine"]):
+        # Everything the build reads comes from this repository, so the
+        # worktree must match the commit: no edits or untracked files anywhere
+        # (whatever the local status settings), no ignored files in the engine,
+        # and no index flags that hide edits from status.
+        status = ("git", "-C", root, "-c", "status.showUntrackedFiles=all", "status", "--porcelain",
+                  "--untracked-files=all", "--ignore-submodules=none")
+        hidden = [line for line in output("git", "-C", root, "ls-files", "-v", "--", path).splitlines()
+                  if line[:1].islower() or line.startswith("S ")]
+        if output(*status) or output(*status, "--ignored", "--", path) or hidden:
             raise SystemExit("Core checkout has local changes")
 
     licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
