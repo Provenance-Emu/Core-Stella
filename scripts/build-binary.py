@@ -81,9 +81,14 @@ def main():
     root, destination = (Path(arg).resolve() for arg in sys.argv[1:])
     config = json.loads((root / "engine.json").read_text())
     engine = root / config["engine"]
-    if output("git", "-C", engine, "rev-parse", "HEAD") != config["revision"]:
-        raise SystemExit("Engine checkout does not match engine.json")
-    if output("git", "-C", engine, "status", "--porcelain"):
+    # A submodule engine pins its commit in `revision`. Without `revision` the
+    # engine is vendored in this repository, so this repository's commit pins it.
+    if "revision" in config:
+        if output("git", "-C", engine, "rev-parse", "HEAD") != config["revision"]:
+            raise SystemExit("Engine checkout does not match engine.json")
+    elif not engine.is_dir() or output("git", "-C", root, "ls-files", "--", config["engine"]) == "":
+        raise SystemExit("engine names no submodule or tracked directory")
+    if output("git", "-C", engine, "status", "--porcelain", "--", "."):
         raise SystemExit("Engine checkout has local changes")
 
     licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]

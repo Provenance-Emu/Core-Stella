@@ -9,7 +9,8 @@ repo=$1
 tag=$2
 artifact_dir=$3
 module=$(jq -r .module engine.json)
-revision=$(jq -r .revision engine.json)
+# A vendored engine (no `revision`) is pinned by the manifest commit itself.
+revision=$(jq -r '.revision // empty' engine.json)
 asset="$module.xcframework.zip"
 checksum=$(swift package compute-checksum "$artifact_dir/$asset")
 url="https://github.com/$repo/releases/download/$tag/$asset"
@@ -18,6 +19,7 @@ url="https://github.com/$repo/releases/download/$tag/$asset"
 swift package dump-package | jq -e --arg module "$module" --arg url "$url" --arg checksum "$checksum" \
     'any(.targets[]; .name == $module and .url == $url and .checksum == $checksum)' >/dev/null
 manifest_commit=$(git rev-parse HEAD)
+revision=${revision:-$manifest_commit}
 remote_commit=$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
 if [[ $manifest_commit != "$remote_commit" ]]; then
     echo "The remote tag must identify the checked-out manifest commit." >&2

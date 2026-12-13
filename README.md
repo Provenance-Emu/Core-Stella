@@ -25,6 +25,10 @@ Stella uses the pinned engine's existing floating-point parser fallback on visio
 The `stella` submodule pins the corresponding engine source.
 `engine.json` records the commit, source allowlist, compiler flags and
 exported headers. The XCFramework includes the engine license.
+An engine with no upstream repository to pin (Provenance's own fork kept
+in-tree) can instead be vendored in a tracked directory: name it in `engine` and
+leave `revision` out. The manifest commit then pins it, and the release notes
+name that commit.
 
 1. Update the submodule and `engine.json` together. Review the upstream build
    definitions and update the source list and headers as needed.
