@@ -86,10 +86,19 @@ def main():
     if "revision" in config:
         if output("git", "-C", engine, "rev-parse", "HEAD") != config["revision"]:
             raise SystemExit("Engine checkout does not match engine.json")
-    elif not engine.is_dir() or output("git", "-C", root, "ls-files", "--", config["engine"]) == "":
-        raise SystemExit("engine names no submodule or tracked directory")
-    if output("git", "-C", engine, "status", "--porcelain", "--", "."):
-        raise SystemExit("Engine checkout has local changes")
+        if output("git", "-C", engine, "status", "--porcelain"):
+            raise SystemExit("Engine checkout has local changes")
+    else:
+        # The engine must be a real directory tree in this commit: not a
+        # submodule (gitlink) or a symlink, which this commit doesn't pin.
+        entry = output("git", "-C", root, "ls-tree", "HEAD", "--", config["engine"])
+        if engine.is_symlink() or not engine.is_dir() or not entry.startswith("040000 tree "):
+            raise SystemExit("engine names no submodule or tracked directory")
+        # Everything the build reads comes from this repository, so the whole
+        # worktree must match the commit, ignored files in the engine included.
+        if output("git", "-C", root, "status", "--porcelain", "--untracked-files=no") or \
+                output("git", "-C", root, "status", "--porcelain", "--ignored", "--", config["engine"]):
+            raise SystemExit("Core checkout has local changes")
 
     licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
     if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
