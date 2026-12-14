@@ -98,10 +98,10 @@ def main():
         # Everything the build reads comes from this repository, so the
         # worktree must match the commit: no edits or untracked files anywhere
         # (whatever the local status settings), no ignored files in the engine,
-        # and no index flags that hide edits from status.
+        # and no index flags anywhere that hide edits from status.
         status = ("git", "-C", root, "-c", "status.showUntrackedFiles=all", "status", "--porcelain",
                   "--untracked-files=all", "--ignore-submodules=none")
-        hidden = [line for line in output("git", "-C", root, "ls-files", "-v", "--", path).splitlines()
+        hidden = [line for line in output("git", "-C", root, "ls-files", "-v").splitlines()
                   if line[:1].islower() or line.startswith("S ")]
         if output(*status) or output(*status, "--ignored", "--", path) or hidden:
             raise SystemExit("Core checkout has local changes")
