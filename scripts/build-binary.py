@@ -81,10 +81,30 @@ def main():
     root, destination = (Path(arg).resolve() for arg in sys.argv[1:])
     config = json.loads((root / "engine.json").read_text())
     engine = root / config["engine"]
-    if output("git", "-C", engine, "rev-parse", "HEAD") != config["revision"]:
-        raise SystemExit("Engine checkout does not match engine.json")
-    if output("git", "-C", engine, "status", "--porcelain"):
-        raise SystemExit("Engine checkout has local changes")
+    # A submodule engine pins its commit in `revision`. Without `revision` the
+    # engine is vendored in this repository, so this repository's commit pins it.
+    if "revision" in config:
+        if output("git", "-C", engine, "rev-parse", "HEAD") != config["revision"]:
+            raise SystemExit("Engine checkout does not match engine.json")
+        if output("git", "-C", engine, "status", "--porcelain"):
+            raise SystemExit("Engine checkout has local changes")
+    else:
+        # The engine must be a real directory tree in this commit: not a
+        # submodule (gitlink) or a symlink, which this commit doesn't pin.
+        path = os.path.normpath(config["engine"])
+        entry = output("git", "-C", root, "ls-tree", "-d", "HEAD", "--", path)
+        if engine.is_symlink() or not engine.is_dir() or not entry.startswith("040000 tree ") or not entry.endswith("\t" + path):
+            raise SystemExit("engine names no submodule or tracked directory")
+        # Everything the build reads comes from this repository, so the
+        # worktree must match the commit: no edits or untracked files anywhere
+        # (whatever the local status settings), no ignored files in the engine,
+        # and no index flags anywhere that hide edits from status.
+        status = ("git", "-C", root, "-c", "status.showUntrackedFiles=all", "status", "--porcelain",
+                  "--untracked-files=all", "--ignore-submodules=none")
+        hidden = [line for line in output("git", "-C", root, "ls-files", "-v").splitlines()
+                  if line[:1].islower() or line.startswith("S ")]
+        if output(*status) or output(*status, "--ignored", "--", path) or hidden:
+            raise SystemExit("Core checkout has local changes")
 
     licenses = config["license"] if isinstance(config["license"], list) else [config["license"]]
     if not licenses or not all(isinstance(path, str) and (root / path).is_file() for path in licenses):
