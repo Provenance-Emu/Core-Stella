@@ -45,15 +45,17 @@ up from it. A core with no release yet needs this once.
 The release commit points `Package.swift` at the new archive and carries the
 tag. It sits on no branch, so `Package.swift` on `master` keeps naming an older
 release; depend on a version tag, not on the branch.
-`scripts/publish-binary.sh` checks the manifest and checksum, attaches the
+The shared `publish-binary.sh` checks the manifest and checksum, attaches the
 files to a draft, and publishes with GitHub immutable releases enabled.
 
 Consumers can report the exact engine revision from the GitHub release notes.
 
 ## Shared tooling
 
-Other `Core-*` repositories call `.github/workflows/build-core.yml` and the
-scripts here at a pinned commit. `engine.json` may also set
+Every `Core-*` repository, this one included, calls the reusable workflows and
+scripts in [Provenance-Emu/.github](https://github.com/Provenance-Emu/.github)
+(`.github/workflows/build-core.yml`, `release-core.yml`, `scripts/core/`) at a
+pinned commit. `engine.json` may also set
 `header_rewrites`: for an installed header, a list of `[old, new]` string
 replacements applied after copying. Use it when flattening headers breaks an
 include path that pointed into the engine's tree. The build fails if a
