@@ -91,7 +91,7 @@ def main():
     else:
         # The engine must be a real directory tree in this commit: not a
         # submodule (gitlink) or a symlink, which this commit doesn't pin.
-        path = config["engine"].rstrip("/")
+        path = os.path.normpath(config["engine"])
         entry = output("git", "-C", root, "ls-tree", "-d", "HEAD", "--", path)
         if engine.is_symlink() or not engine.is_dir() or not entry.startswith("040000 tree ") or not entry.endswith("\t" + path):
             raise SystemExit("engine names no submodule or tracked directory")
