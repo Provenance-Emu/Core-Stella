@@ -93,7 +93,10 @@ jobs:
   publish:
     needs: plan
     if: ${{ needs.plan.outputs.release == 'true' }}
-    runs-on: xcode-27
+    # MACOS_RUNNER_LABELS (an org or repo variable, JSON such as
+    # ["self-hosted","macOS","ARM64","studio"]) sends this job to the Studio runner.
+    # Fork pull requests always use the hosted pool: never run untrusted code there.
+    runs-on: ${{ (vars.MACOS_RUNNER_LABELS != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON(vars.MACOS_RUNNER_LABELS) || 'xcode-27' }}
     # No concurrency group: a group keeps one waiting job and drops the rest, which
     # would lose a release, and nothing may cancel a job between its tag and its
     # release. Releases that publish together are told apart by the tag push instead.
@@ -103,6 +106,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REQUESTED: ${{ inputs.version }}
     steps:
+      - name: Select Studio Xcode
+        if: runner.environment == 'self-hosted'
+        env:
+          XCODE_PATH: ${{ vars.XCODE_PATH || '/Applications/Xcode.app' }}
+        run: |
+          export DEVELOPER_DIR="$XCODE_PATH/Contents/Developer"
+          xcodebuild -version | grep -E '^Xcode 27([.]|$)'
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v6
       - name: Fetch shared tooling at the workflow revision
         env:
